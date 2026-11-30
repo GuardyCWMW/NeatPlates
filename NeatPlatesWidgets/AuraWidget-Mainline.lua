@@ -11,6 +11,7 @@ if not (C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("C
 
 local Containers = {}
 local AuraScale = 1
+local SlimVerticalAuraRows = 3
 local AuraAlignment = "BOTTOM"
 local AuraLimit = 9
 local DebuffFilterMode = 2
@@ -99,7 +100,7 @@ end
 
 local DurationFormatter = CreateDurationFormatter()
 
-local function GetAuraDimensions()
+local function GetAuraDimensions(verticalAuras)
 	if DebuffStyle == 1 then
 		return 26.5 * AuraScale, 14.5 * AuraScale
 	end
@@ -107,8 +108,8 @@ local function GetAuraDimensions()
 	return 16.5 * AuraScale, 14.5 * AuraScale
 end
 
-local function GetLayout()
-	local width, height = GetAuraDimensions()
+local function GetLayout(verticalAuras)
+	local width, height = GetAuraDimensions(verticalAuras)
 	return {
 		elementSpacing = 3,
 		lineSpacing = 3,
@@ -116,12 +117,12 @@ local function GetLayout()
 		groupLineSpacing = 3,
 		elementWidth = width,
 		elementHeight = height,
-		maximumLineSize = (width + 3) * 5,
+		maximumLineSize = verticalAuras and (height + 3) * SlimVerticalAuraRows or (width + 3) * 5,
 	}
 end
 
 local function ApplyAuraButtonStyle(auraButton)
-	local width, height = GetAuraDimensions()
+	local width, height = GetAuraDimensions(auraButton:GetParent().verticalAuras)
 
 	auraButton:SetSize(width, height)
 	auraButton:SetScale(1)
@@ -196,8 +197,10 @@ local function InitializeAuraButton(auraButton)
 	ApplyAuraButtonStyle(auraButton)
 end
 
-local function ConfigureContainer(frame)
-	local layout = GetLayout()
+local function ConfigureContainer(frame, config)
+	if config then frame.verticalAuras = config.verticalAuras end
+	local layout = GetLayout(frame.verticalAuras)
+	frame:SetScale(1)
 	local excluded, includeMine, includeAll = GetAdditionalAuraFilters()
 
 	local debuffFilter = "HARMFUL|PLAYER"
@@ -245,14 +248,21 @@ local function ConfigureContainer(frame)
 	frame:SetAuraGroupSortMethod("buffs", AuraContainerSortMethod.Expiration, AuraContainerSortDirection.Normal)
 	frame:SetAuraGroupLayout("buffs", layout)
 
-	frame:SetFlowLayoutMaximumLineSize(layout.maximumLineSize)
-
-	local horizontal = AnchorUtil.FlowDirection.Right
-	if AuraAlignment == "BOTTOMRIGHT" then
-		horizontal = AnchorUtil.FlowDirection.Left
+	if frame.verticalAuras then
+		frame:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
+		frame:SetFlowLayoutMaximumLineSize(layout.maximumLineSize)
+		frame:SetFlowLayoutAnchorPoint("TOPLEFT")
+		frame:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Down)
+	else
+		local horizontal = AnchorUtil.FlowDirection.Right
+		if AuraAlignment == "BOTTOMRIGHT" then
+			horizontal = AnchorUtil.FlowDirection.Left
+		end
+		frame:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
+		frame:SetFlowLayoutMaximumLineSize(layout.maximumLineSize)
+		frame:SetFlowLayoutAnchorPoint(AuraAlignment == "BOTTOMRIGHT" and "BOTTOMRIGHT" or "BOTTOMLEFT")
+		frame:SetFlowLayoutGrowthDirection(horizontal, AnchorUtil.FlowDirection.Up)
 	end
-	frame:SetFlowLayoutAnchorPoint(AuraAlignment == "BOTTOMRIGHT" and "BOTTOMRIGHT" or "BOTTOMLEFT")
-	frame:SetFlowLayoutGrowthDirection(horizontal, AnchorUtil.FlowDirection.Up)
 
 	-- Aura buttons become restricted after Blizzard's container takes
 	-- ownership of them. Their dimensions are updated by the group layout;
@@ -316,8 +326,9 @@ local function CreateAuraWidget(parent)
 	frame:SetFrameLevel((auraParent:GetFrameLevel() or 0) + 10)
 	frame.lastConfig = {}
 	frame.lastOffset = {}
+	frame.verticalAuras = parent.config and parent.config.verticalAuras
 
-	local layout = GetLayout()
+	local layout = GetLayout(frame.verticalAuras)
 	frame:AddAuraGroup("debuffs", "HARMFUL|PLAYER", {
 		maxFrameCount = AuraLimit,
 		sortMethod = AuraContainerSortMethod.Expiration,
@@ -376,6 +387,7 @@ end
 local function SetAuraOptions(options)
 	local alignments = {"BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT"}
 	AuraScale = tonumber(options.AuraScale) or AuraScale
+	SlimVerticalAuraRows = math.max(1, math.min(9, math.floor(tonumber(options.SlimVerticalAuraRows) or 3)))
 	AuraAlignment = alignments[options.WidgetAuraAlignment] or "BOTTOM"
 	DebuffFilterMode = tonumber(options.WidgetDebuffFilter) or DebuffFilterMode
 	BuffFilterMode = tonumber(options.WidgetBuffFilter) or BuffFilterMode

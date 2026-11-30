@@ -61,7 +61,13 @@ env.UpdateIndicator_CustomScaleText = function() end
 env.UpdateIndicator_CustomAlpha = function() end
 
 local function font()
-	return {SetText = function(self, text) self.text = text end}
+	return {
+		SetText = function(self, text) self.text = text end,
+		SetFormattedText = function(self, format, ...)
+			self.format, self.args = format, {...}
+			if self.args[3] ~= secret then self.text = string.format(format, ...) end
+		end,
+	}
 end
 local bar = {
 	durationtext = font(),
@@ -73,6 +79,8 @@ local bar = {
 	SetMinMaxValues = function(self, min, max) self.min, self.max = min, max end,
 	GetMinMaxValues = function(self) return self.min, self.max end,
 	SetValue = function(self, value) self.value = value end,
+	SetStatusBarColor = function() end,
+	SetAlpha = function() end,
 	Show = function(self) self.shown = true end,
 	Hide = function(self) self.shown = false end,
 }
@@ -90,6 +98,7 @@ end
 env.activetheme = {}
 
 load(section(source, "\tlocal function OnUpdateCastBarForward", "\t-- OnInterruptedCasting"), env)
+load(section(source, "\tfunction OnInterruptedCast", "\t-- OnHideCastbar"), env)
 load(section(source, "\t-- OnHideCastbar", "\nend -- End Indicator section"), env)
 local eventHandler = load(section(source, "local function NameplateEventHandler", "local function RetailNameplateEventHandler")
 	.."\nreturn NameplateEventHandler", env)
@@ -253,6 +262,47 @@ updateTarget("")
 env.ShowSpellTarget = false
 targetname = "Disabled"
 updateTarget("")
+
+env.NEATPLATES_IS_FOREVER = true
+env.L.Interrupted = "Interrupted"
+env.ShowIntCast, env.ShowIntWhoCast = true, true
+env.GetPlayerInfoByGUID = function() return nil, nil end
+env.UnitNameFromGUID = function(guid)
+	equal(guid, "interrupter-guid")
+	return "Interrupter"
+end
+local finishInterrupt
+env.fade = function(_, _, _, _, onDone) finishInterrupt = onDone end
+env.unit.isCasting = true
+eventHandler(plate, "UNIT_SPELLCAST_INTERRUPTED", "nameplate1", "cast-guid", 123, "interrupter-guid", 456)
+equal(env.visual.spelltext.text, "Interrupted |cffffffff(Interrupter)|r")
+finishInterrupt()
+env.UnitNameFromGUID = function(guid)
+	equal(guid, secret)
+	return secret
+end
+env.unit.isCasting = true
+eventHandler(plate, "UNIT_SPELLCAST_INTERRUPTED", "nameplate1", "cast-guid", 123, secret, 456)
+equal(env.visual.spelltext.args[3], secret)
+finishInterrupt()
+env.UnitNameFromGUID = function() return "12345" end
+env.UnitTokenFromGUID = function() return "player" end
+local originalUnitName = env.UnitName
+env.UnitName = function(token)
+	equal(token, "player")
+	return "Gard"
+end
+env.unit.isCasting = true
+eventHandler(plate, "UNIT_SPELLCAST_INTERRUPTED", "nameplate1", "cast-guid", 123, "interrupter-guid")
+equal(env.visual.spelltext.text, "Interrupted |cffffffff(Gard)|r")
+finishInterrupt()
+env.UnitTokenFromGUID = function() return nil end
+env.UnitName = originalUnitName
+env.unit.isCasting = true
+eventHandler(plate, "UNIT_SPELLCAST_INTERRUPTED", "nameplate1", "cast-guid", 123, nil, 456)
+equal(env.visual.spelltext.text, "Interrupted")
+finishInterrupt()
+env.NEATPLATES_IS_FOREVER = false
 
 local colorVars = {
 	ColorShowPartyAggro = true,

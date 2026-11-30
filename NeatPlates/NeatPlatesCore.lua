@@ -766,6 +766,15 @@ do
 			local UpdateHealth = plate.UpdateHealth or UpdateAllHealth
 			local carrier = plate.carrier
 			local extended = plate.extended
+			if NEATPLATES_IS_FOREVER and extended.unknownNameRetryUntil then
+				local now = GetTime()
+				if now >= extended.unknownNameRetryUntil then
+					extended.unknownNameRetryUntil = nil
+				elseif now >= (extended.nextUnknownNameRetry or 0) then
+					extended.nextUnknownNameRetry = now + 0.2
+					UpdateMe = true
+				end
+			end
 
 			-- CVar integrations
 			if NeatPlatesOptions.BlizzardScaling then carrier:SetScale(plate:GetScale()) end	-- Scale the carrier to allow for certain CVars that control scale to function properly.
@@ -1033,7 +1042,12 @@ local function NameplateEventHandler(self, event, ...)
 		or event == "UNIT_SPELLCAST_FAILED"
 	then
 		if not ShowCastBars then return end
-		if not self.extended.unit.interrupted then OnInterruptedCast(self) end
+		if NEATPLATES_IS_FOREVER and event == "UNIT_SPELLCAST_INTERRUPTED" then
+			local interruptedBy = select(4, ...)
+			OnInterruptedCast(self, interruptedBy)
+		elseif not self.extended.unit.interrupted then
+			OnInterruptedCast(self)
+		end
 	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" then
 		if not ShowCastBars then return end
 		if NEATPLATES_IS_RETAIL then
@@ -1213,6 +1227,8 @@ do
 		extended.unitcache = ClearIndices(extended.unitcache)
 		extended.stylename = ""
 		extended.Active = true
+		extended.unknownNameRetryUntil = nil
+		extended.nextUnknownNameRetry = nil
 
 		--visual.highlight:Hide()
 
@@ -1266,6 +1282,8 @@ do
 		UpdateReferences(plate)
 
 		extended.Active = false
+		extended.unknownNameRetryUntil = nil
+		extended.nextUnknownNameRetry = nil
 		if plate.neatPlatesHitTestFrame then
 			plate.neatPlatesHitTestFrame.mode = nil
 			plate.neatPlatesHitTestFrame.preview = false
@@ -1441,16 +1459,42 @@ do
 	function UpdateUnitIdentity(plate, unitid)
 		unit.unitid = unitid
 		local unitName, realmOrSurname = UnitName(unitid)
+		if NEATPLATES_IS_FOREVER and not IsSecretValue(unitName)
+			and (not unitName or unitName == "" or unitName == UNKNOWN or unitName == UNKNOWNOBJECT) then
+			local guid = UnitGUID(unitid)
+			if (IsSecretValue(guid) or guid) and UnitNameFromGUID then
+				local ok, resolvedName = pcall(UnitNameFromGUID, guid)
+				if ok and (IsSecretValue(resolvedName)
+					or (type(resolvedName) == "string" and resolvedName ~= "" and not tonumber(resolvedName))) then
+					unitName = resolvedName
+				end
+			end
+			if not IsSecretValue(unitName)
+				and (not unitName or unitName == "" or unitName == UNKNOWN or unitName == UNKNOWNOBJECT) then
+				local isTarget = UnitIsUnit(unitid, "target")
+				if not IsSecretValue(isTarget) and isTarget then
+					unitName, realmOrSurname = UnitName("target")
+				end
+			end
+		end
 		if NEATPLATES_IS_FOREVER then unit.displayName = false end
 		if IsSecretValue(unitName) then
 			extended.retailUnitName = unitName
 			extended.retailUnitNameIsSecret = true
+			extended.unknownNameRetryUntil = nil
 			unit.name, unit.realm = "", nil
 		else
 			extended.retailUnitName = nil
 			extended.retailUnitNameIsSecret = false
 			unit.name = unitName or ""
 			unit.realm = not NEATPLATES_IS_FOREVER and realmOrSurname or nil
+			if NEATPLATES_IS_FOREVER then
+				if unit.name == "" or unit.name == UNKNOWN or unit.name == UNKNOWNOBJECT then
+					extended.unknownNameRetryUntil = extended.unknownNameRetryUntil or (GetTime() + 3)
+				else
+					extended.unknownNameRetryUntil = nil
+				end
+			end
 		end
 
 		local pvpName = UnitPVPName(unitid)
@@ -2355,29 +2399,58 @@ do
 	-- OnInterruptedCasting
 	function OnInterruptedCast(plate, sourceGUID, sourceName, destGUID)
 		UpdateReferences(plate)
+		if NEATPLATES_IS_FOREVER and ShowIntWhoCast
+			and (IsSecretValue(sourceGUID) or (type(sourceGUID) == "string" and sourceGUID ~= "")) then
+			if UnitNameFromGUID then
+				local ok, name = pcall(UnitNameFromGUID, sourceGUID)
+				if ok and (IsSecretValue(name)
+					or (type(name) == "string" and name ~= "" and not tonumber(name))) then
+					sourceName = name
+				end
+			end
+			if not IsSecretValue(sourceName) and not sourceName and UnitTokenFromGUID then
+				local ok, token = pcall(UnitTokenFromGUID, sourceGUID)
+				if ok and (IsSecretValue(token) or token) then
+					local nameOK, name = pcall(UnitName, token)
+					if nameOK and (IsSecretValue(name)
+						or (type(name) == "string" and name ~= "" and not tonumber(name))) then
+						sourceName = name
+					end
+				end
+			end
+		end
 
 		local function setSpellText()
 			local spellString, color
 			local eventText = L["Interrupted"]
 
-			if sourceGUID and sourceGUID ~= "" and ShowIntWhoCast then
-				local _, engClass = GetPlayerInfoByGUID(sourceGUID)
-				if NEATPLATES_CLASS_COLORS[engClass] then color = ConvertRGBtoColorString(NEATPLATES_CLASS_COLORS[engClass]) end
+			if not IsSecretValue(sourceGUID) and sourceGUID and sourceGUID ~= "" and ShowIntWhoCast then
+				local ok, _, engClass = pcall(GetPlayerInfoByGUID, sourceGUID)
+				if ok and not IsSecretValue(engClass) and NEATPLATES_CLASS_COLORS[engClass] then
+					color = ConvertRGBtoColorString(NEATPLATES_CLASS_COLORS[engClass])
+				end
 			end
 
-			if sourceName and color then
+			if NEATPLATES_IS_FOREVER and ShowIntWhoCast
+				and (IsSecretValue(sourceName) or (sourceName and sourceName ~= "")) then
+				visual.spelltext:SetFormattedText("%s %s(%s)|r", eventText, color or "|cffffffff", sourceName)
+			elseif sourceName and color then
 				spellString = eventText.." "..color.."("..sourceName..")"
+				visual.spelltext:SetText(spellString)
 			else
 				spellString = eventText
+				visual.spelltext:SetText(spellString)
 			end
 
-			visual.spelltext:SetText(spellString)
 			visual.durationtext:SetText("")
 			visual.spelltarget:SetText("")
 		end
 
 		-- Main function
-		if unit.interrupted and type and sourceGUID and sourceName and destGUID then
+		if unit.interrupted and NEATPLATES_IS_FOREVER and
+			(IsSecretValue(sourceName) or (sourceName and sourceName ~= "")) then
+			setSpellText()
+		elseif unit.interrupted and type and sourceGUID and sourceName and destGUID then
 			setSpellText()
 		else
 			if unit.interrupted or not ShowIntCast then return end --not extended:IsShown() or

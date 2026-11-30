@@ -631,7 +631,7 @@ local function InitWidget( widgetName, extended, config, createFunction, enabled
 		if config.o ~= nil then extended.widgetParent._orientation = config.o else extended.widgetParent._orientation = "HORIZONTAL" end
 
 		if widget then
-			if widget.UpdateConfig then widget:UpdateConfig() end
+			if widget.UpdateConfig then widget:UpdateConfig(config) end
 		else
 			widget = createFunction(extended.widgetParent)
 			extended.widgets[widgetName] = widget

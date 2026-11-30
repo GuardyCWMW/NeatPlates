@@ -333,6 +333,7 @@ NeatPlatesHubDefaults = {
 	BorderBuffEnrage = 1,
 	SpacerSlots = 1,
 	AuraScale = 1,
+	SlimVerticalAuraRows = 3,
 	EmphasizedAuraScale = 2,
 	WidgetAuraScaleOptions = {x = 1, y = 1, offset = {x = 0, y = 0}},
 	WidgetEmphasizedAuraScaleOptions = {x = 1, y = 1, offset = {x = 0, y = 0}, anchor = "TOP"},
