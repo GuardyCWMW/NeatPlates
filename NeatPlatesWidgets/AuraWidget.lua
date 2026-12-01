@@ -51,6 +51,7 @@ local EmphasizedUnique = false
 local MaxEmphasizedAuras = 1
 local AuraWidth = 16.5
 local AuraScale = 1
+local SlimVerticalAuraRows = 3
 local EmphasizedAuraScale = 1
 local AuraAlignment = "BOTTOMLEFT"
 -- local ScaleOptions = {x = 1, y = 1, offset = {x = 0, y = 0}}
@@ -406,6 +407,7 @@ local function UpdateIconGrid(frame, unitid)
 		local DisplayedRows = 0
 		local EmphasizedAura
 		local EmphasizedAuraCount = 0
+		local layoutSlots = frame.verticalAuras and SlimVerticalAuraRows or DebuffColumns
 
 		EmphasizedAura, EmphasizedAuraCount = frame.emphasized:SetAura(emphasizedAuras)	-- Display Emphasized Aura, returns displayed aura
 
@@ -439,13 +441,13 @@ local function UpdateIconGrid(frame, unitid)
 
 			-- Calculate Buff Offset
 			local rowOffset = DebuffSlotCount+1	-- Offset as a debuff would be
-			DisplayedRows = (math.floor((DebuffSlotCount + BuffSlotCount - 1)/DebuffColumns) + math.min(DebuffSlotCount, 1))
+			DisplayedRows = (math.floor((DebuffSlotCount + BuffSlotCount - 1)/layoutSlots) + math.min(DebuffSlotCount, 1))
 
 			if BuffSeparationMode < 3 then
-				if BuffSeparationMode == 2 and DebuffColumns * DisplayedRows - (DebuffSlotCount + BuffSlotCount) >= SpacerSlots then
-					rowOffset = math.max(DebuffColumns * DisplayedRows, DebuffColumns) -- Same Row with space between
+				if BuffSeparationMode == 2 and layoutSlots * DisplayedRows - (DebuffSlotCount + BuffSlotCount) >= SpacerSlots then
+					rowOffset = math.max(layoutSlots * DisplayedRows, layoutSlots) -- Same Row with space between
 				elseif BuffSlotCount > 0 then
-					rowOffset = DebuffColumns * (DisplayedRows + 1)	-- Seperate Row
+					rowOffset = layoutSlots * (DisplayedRows + 1)	-- Seperate Row
 					DisplayedRows = DisplayedRows+1
 				end
 			end
@@ -467,7 +469,7 @@ local function UpdateIconGrid(frame, unitid)
 			if AuraSlots[AuraSlotEmpty] ~= true then UpdateIcon(AuraIconFrames[AuraSlotEmpty]) end
 		end
 
-		if AuraAlignment == "BOTTOM" then
+		if not frame.verticalAuras and AuraAlignment == "BOTTOM" then
 			local offsetX = -(AuraWidth+5)*(math.min(storedAuraCount, DebuffColumns)-1)/2
 			AuraIconFrames[1]:SetPoint(AuraAlignment, offsetX, 0)
 		end
@@ -476,7 +478,13 @@ local function UpdateIconGrid(frame, unitid)
 		EmphasizedAuraCount = math.max(1, EmphasizedAuraCount) -- Make sure we aren't setting 0 as this can detach the frame...
 
 		-- Set Height/Width of Aura Frames
-		if DisplayedRows > 0 then frame:SetHeight(DisplayedRows*16 + (DisplayedRows-1)*8) else frame:SetHeight(2) end -- Set Height of the parent for easier alignment of the Emphasized aura.
+		if frame.verticalAuras then
+			frame:SetHeight((SlimVerticalAuraRows * 14.5 + (SlimVerticalAuraRows - 1) * 3) * AuraScale)
+		elseif DisplayedRows > 0 then
+			frame:SetHeight(DisplayedRows*16 + (DisplayedRows-1)*8)
+		else
+			frame:SetHeight(2)
+		end -- Set Height of the parent for easier alignment of the Emphasized aura.
 		frame.emphasized:SetWidth(EmphasizedAuraCount * AuraWidth)
 end
 
@@ -695,6 +703,19 @@ local function UpdateIconConfig(frame)
 		end
 
 		-- Set Anchors
+		if frame.verticalAuras then
+			for index = 1, AuraLimit do
+				iconTable[index]:ClearAllPoints()
+				if index == 1 then
+					iconTable[index]:SetPoint("TOPLEFT", frame, "TOPLEFT")
+				elseif (index - 1) % SlimVerticalAuraRows == 0 then
+					iconTable[index]:SetPoint("TOPLEFT", iconTable[index - SlimVerticalAuraRows], "TOPRIGHT", 5, 0)
+				else
+					iconTable[index]:SetPoint("TOPLEFT", iconTable[index - 1], "BOTTOMLEFT", 0, -3)
+				end
+			end
+			return
+		end
 		local anchorIndex = 1
 		for row = 1, AuraLimit/DebuffColumns do
 			iconTable[anchorIndex]:ClearAllPoints()
@@ -744,7 +765,8 @@ local function UpdateEmphasizedIconConfig(frame)
 	end
 end
 
-local function UpdateWidgetConfig(frame)
+local function UpdateWidgetConfig(frame, config)
+	if config then frame.verticalAuras = config.verticalAuras end
 	UpdateIconConfig(frame)
 	UpdateEmphasizedIconConfig(frame.emphasized)
 end
@@ -778,6 +800,7 @@ local function CreateAuraWidget(parent, style)
 	-- Create Base frame
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetWidth(128); frame:SetHeight(32); frame:Show()
+	frame.verticalAuras = parent.config and parent.config.verticalAuras
 	--frame.PollFunction = UpdateWidgetTime
 
 	-- Create Emphasized Frame
@@ -884,6 +907,9 @@ local function SetAuraOptions(LocalVars)
 	HideAuraDuration = LocalVars.HideAuraDuration
 	HideAuraStacks = LocalVars.HideAuraStacks
 	AuraScale = LocalVars.AuraScale
+	local rows = math.max(1, math.min(9, math.floor(tonumber(LocalVars.SlimVerticalAuraRows) or 3)))
+	local rowsChanged = rows ~= SlimVerticalAuraRows
+	SlimVerticalAuraRows = rows
 	EmphasizedAuraScale = LocalVars.EmphasizedAuraScale
 	AuraAlignment = Alignments[LocalVars.WidgetAuraAlignment]
 	-- ScaleOptions = LocalVars.WidgetAuraScaleOptions
@@ -891,6 +917,14 @@ local function SetAuraOptions(LocalVars)
 	HideInHeadlineMode = LocalVars.HideAuraInHeadline
 	PreciseAuraThreshold = LocalVars.PreciseAuraThreshold
 	BuffSeparationMode = LocalVars.BuffSeparationMode
+	if rowsChanged then
+		for _, frame in pairs(WidgetList) do
+			if frame.verticalAuras then
+				frame:UpdateConfig()
+				UpdateWidget(frame)
+			end
+		end
+	end
 end
 
 local function SetPandemic(enabled, color)

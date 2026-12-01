@@ -363,6 +363,10 @@ WidgetConfig.ResourceWidget = { anchor = "CENTER" , x = 0 ,y = VerticalAdjustmen
 WidgetConfig._meta = true		-- tells the parser to ignore this table; ie. don't convert to "style" template
 Theme.WidgetConfig = WidgetConfig
 local ThemeName = "Slim Vertical"
+local VerticalAuraTheme = CopyTable(Theme)
+VerticalAuraTheme.WidgetConfig.DebuffWidget = {
+	anchor = "TOPLEFT", anchorRel = "TOP", x = 18, y = VerticalAdjustment + 20, verticalAuras = true,
+}
 
 
 ---------------------------------------------
@@ -371,3 +375,5 @@ local ThemeName = "Slim Vertical"
 
 NeatPlatesThemeList[ThemeName] = Theme
 NeatPlatesHubFunctions.ApplyHubFunctions(Theme)
+NeatPlatesThemeList["Slim Vertical (New)"] = VerticalAuraTheme
+NeatPlatesHubFunctions.ApplyHubFunctions(VerticalAuraTheme)

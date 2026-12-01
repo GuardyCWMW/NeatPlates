@@ -1,5 +1,13 @@
 # NeatPlates
 
+## v7.6.5
+
+- Added Slim Vertical (New) with vertically arranged auras while preserving the original Slim Vertical theme.
+- Added an option to choose how many auras appear in each column of Slim Vertical (New).
+- Improved Forever nameplate updates for units initially shown as "Unknown".
+- Improved Forever interrupt attribution and fixed cast IDs appearing as interrupter names.
+- Adjusted aura placement and scaling in Slim Vertical (New), and fixed overlapping aura options in the Hub.
+
 ## v7.6.4
 
 - Fixed a bug with the “Enemy Text Color by Health” setting.

@@ -273,6 +273,8 @@ L["Enable Aura Widget"] = true
 
 L["Space Between buffs & debuffs"] = true
 L["Aura Scale"] = true
+L["Auras per Column"] = true
+L["Only affects Slim Vertical (New)."] = true
 L["Emphasized Aura Scale"] = true
 L["Aura Offsets"] = true
 L["Emphasized Aura Offsets"] = true
