@@ -267,7 +267,8 @@ end
 -- TargetOf
 local function HealthFunctionTargetOf(unit)
 	if unit.isInCombat then
-		return UnitName(unit.unitid.."target")
+		local name = UnitName(unit.unitid.."target")
+		return name
 	end
 	--[[
 	if (unit.isTarget or (LocalVars.FocusAsTarget and unit.isFocus)) then return UnitName("targettarget")
@@ -282,7 +283,8 @@ local function HealthFunctionTargetOfClass(unit)
 		if NEATPLATES_IS_RETAIL then
 			-- Retail may return a secret unit name. FontString:SetText can consume
 			-- it directly, while class-color concatenation in Lua cannot.
-			return UnitName(targetof)
+			local name = UnitName(targetof)
+			return name
 		end
 		local name = UnitName(targetof) or ""
 
