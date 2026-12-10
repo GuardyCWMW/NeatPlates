@@ -54,8 +54,8 @@ local function UpdateAbsorbs(frame, unitid)
 	local showFrame = false
 	-- local anchor = "RIGHT"
 	local absorb = {
-		["damage"] = UnitGetTotalAbsorbs(unitid) or 0,
-		["healing"] = UnitGetTotalHealAbsorbs(unitid) or 0,
+		["damage"] = UnitGetTotalAbsorbs and (UnitGetTotalAbsorbs(unitid) or 0) or 0,
+		["healing"] = UnitGetTotalHealAbsorbs and (UnitGetTotalHealAbsorbs(unitid) or 0) or 0,
 	}
   local health = UnitHealth(unitid) or 0
 	local healthmax = UnitHealthMax(unitid) or 1
@@ -169,7 +169,9 @@ local function UpdateWidgetContext(frame, unit)
 
 	if unit.style == "Default" and (WidgetUnits == 2 or (WidgetUnits == 1 and UnitGUID("target") == guid)) then
 		frame:RegisterUnitEvent("UNIT_ABSORB_AMOUNT_CHANGED", unitid)
-		frame:RegisterUnitEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", unitid)
+		if UnitGetTotalHealAbsorbs then
+			frame:RegisterUnitEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", unitid)
+		end
 		frame:RegisterUnitEvent("UNIT_HEALTH", unitid)
 		frame:RegisterUnitEvent("UNIT_AURA", unitid)
 		frame:SetScript("OnEvent", UpdateWidget);

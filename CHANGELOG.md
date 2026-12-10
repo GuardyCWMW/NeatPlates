@@ -1,5 +1,10 @@
 # NeatPlates
 
+## v7.6.6
+
+- Added absorb shield bars for all bundled nameplate styles, including both Slim Vertical variants.
+- Enabled secret-safe shield rendering on modern clients and the existing absorb widget on older clients when their absorb API is available.
+
 ## v7.6.5
 
 - Added Slim Vertical (New) with vertically arranged auras while preserving the original Slim Vertical theme.
