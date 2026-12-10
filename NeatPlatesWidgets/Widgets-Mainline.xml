@@ -21,6 +21,7 @@
 	<Script file="ClassWidget.lua"/>
 	<Script file="ComboPointWidget.lua"/>
 	<Script file="AuraWidget-Mainline.lua"/>
+	<Script file="AbsorbWidget-Mainline.lua"/>
 	<Script file="TotemIconWidget.lua"/>
 	<Script file="QuestWidget.lua"/>
 	<Script file="ThreatPercentageWidget.lua"/>

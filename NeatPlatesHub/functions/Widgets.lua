@@ -44,7 +44,7 @@ NeatPlatesHubMenus.AbsorbModes = {
 				{ text = L["Overlay"]} ,
 			}
 
-NeatPlatesHubDefaults.WidgetAbsorbUnits = 1
+NeatPlatesHubDefaults.WidgetAbsorbUnits = 2
 NeatPlatesHubMenus.AbsorbUnits = {
 				{ text = L["Target Only"]} ,
 				{ text = L["All Units"]} ,
@@ -664,7 +664,7 @@ local function OnInitializeWidgets(extended, configTable)
 	local EnableThreatPercentageWidget = LocalVars.WidgetThreatPercentage
 	local EnableRangeWidget = LocalVars.WidgetRangeIndicator
 
-	if NEATPLATES_IS_CLASSIC or NEATPLATES_IS_RETAIL then
+	if not UnitGetTotalAbsorbs then
 		EnableAbsorbWidget = false
 	end
 	if NEATPLATES_IS_RETAIL then

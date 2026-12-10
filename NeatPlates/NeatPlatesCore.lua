@@ -768,10 +768,10 @@ do
 			local extended = plate.extended
 			if NEATPLATES_IS_FOREVER and extended.unknownNameRetryUntil then
 				local now = GetTime()
-				if now >= extended.unknownNameRetryUntil then
-					extended.unknownNameRetryUntil = nil
-				elseif now >= (extended.nextUnknownNameRetry or 0) then
-					extended.nextUnknownNameRetry = now + 0.2
+				if now >= (extended.nextUnknownNameRetry or 0) then
+					-- Names can become available well after a unit spawns in combat.
+					-- Keep checking visible plates, but slow down after the first 3 seconds.
+					extended.nextUnknownNameRetry = now + (now < extended.unknownNameRetryUntil and 0.2 or 1)
 					UpdateMe = true
 				end
 			end
@@ -1327,6 +1327,11 @@ do
 		UpdateUnitIdentity(plate, unitid)
 		UpdateUnitContext(plate, unitid)
 		ProcessUnitChanges()
+		-- A secret name cannot be compared with the cached placeholder. Refresh
+		-- its safe text sink when Forever provides a new value for this plate.
+		if NEATPLATES_IS_FOREVER and extended.retailUnitNameIsSecret then
+			UpdateIndicator_Name()
+		end
 		OnUpdateCastMidway(plate, unitid)
 
 	end
@@ -1481,7 +1486,14 @@ do
 		if IsSecretValue(unitName) then
 			extended.retailUnitName = unitName
 			extended.retailUnitNameIsSecret = true
-			extended.unknownNameRetryUntil = nil
+			if NEATPLATES_IS_FOREVER then
+				-- The value cannot be inspected to tell whether it still says Unknown.
+				-- Re-read it at a low rate until the plate disappears or becomes public.
+				extended.unknownNameRetryUntil = extended.unknownNameRetryUntil or GetTime()
+			else
+				extended.unknownNameRetryUntil = nil
+				extended.nextUnknownNameRetry = nil
+			end
 			unit.name, unit.realm = "", nil
 		else
 			extended.retailUnitName = nil
@@ -1493,6 +1505,7 @@ do
 					extended.unknownNameRetryUntil = extended.unknownNameRetryUntil or (GetTime() + 3)
 				else
 					extended.unknownNameRetryUntil = nil
+					extended.nextUnknownNameRetry = nil
 				end
 			end
 		end
